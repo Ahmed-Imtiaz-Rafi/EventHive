@@ -188,7 +188,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
       child: ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: _events.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final event = _events[index];
           return _EventCard(
@@ -292,7 +292,7 @@ class _EventCard extends StatelessWidget {
                       width: 90,
                       height: 110,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _placeholder(),
+                      errorBuilder: (_, _, _) => _placeholder(),
                       loadingBuilder: (_, child, progress) =>
                           progress == null ? child : _placeholder(),
                     ),

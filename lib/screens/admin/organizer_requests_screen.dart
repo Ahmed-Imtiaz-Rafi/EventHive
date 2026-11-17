@@ -142,7 +142,7 @@ class _OrganizerRequestsScreenState extends State<OrganizerRequestsScreen> {
                   child: Image.network(
                     url,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Padding(
+                    errorBuilder: (_, _, _) => const Padding(
                       padding: EdgeInsets.all(32),
                       child: Text('The proof image could not be displayed.'),
                     ),

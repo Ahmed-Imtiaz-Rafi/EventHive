@@ -165,14 +165,14 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
                   child: imageUrl.isEmpty
                       ? _imagePlaceholder()
                       : Image.network(
-                    imageUrl,
-                    width: 90,
-                    height: 90,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _imagePlaceholder(),
-                    loadingBuilder: (_, child, p) =>
-                    p == null ? child : _imagePlaceholder(),
-                  ),
+                          imageUrl,
+                          width: 90,
+                          height: 90,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imagePlaceholder(),
+                          loadingBuilder: (_, child, p) =>
+                              p == null ? child : _imagePlaceholder(),
+                        ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -195,8 +195,10 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      _infoRow(Icons.calendar_today_outlined,
-                          '$date${startTime.isNotEmpty ? '  •  $startTime' : ''}'),
+                      _infoRow(
+                        Icons.calendar_today_outlined,
+                        '$date${startTime.isNotEmpty ? '  •  $startTime' : ''}',
+                      ),
                       const SizedBox(height: 4),
                       _infoRow(Icons.location_on_outlined, venue),
                       const SizedBox(height: 4),
@@ -234,7 +236,8 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
                   onTap: isCancelled
                       ? null
                       : () => context.go(
-                      '/organizer/event/${widget.eventId}/edit'),
+                          '/organizer/event/${widget.eventId}/edit',
+                        ),
                 ),
                 _divider(),
                 // Placeholder items — implementation comes in later tasks
@@ -242,8 +245,8 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
                   icon: Icons.people_alt_outlined,
                   title: 'Guest List & Payments',
                   subtitle: 'View registered users',
-                  onTap: () => context.go(
-                      '/organizer/event/${widget.eventId}/guests'),
+                  onTap: () =>
+                      context.go('/organizer/event/${widget.eventId}/guests'),
                 ),
                 _divider(),
                 _MenuItem(
@@ -253,7 +256,8 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
                   onTap: isCancelled
                       ? null
                       : () => context.go(
-                      '/organizer/event/${widget.eventId}/pricing'),
+                          '/organizer/event/${widget.eventId}/pricing',
+                        ),
                 ),
                 _divider(),
                 _MenuItem(
@@ -261,7 +265,8 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
                   title: 'Analytics',
                   subtitle: 'View event statistics',
                   onTap: () => context.go(
-                      '/organizer/event/${widget.eventId}/analytics'),
+                    '/organizer/event/${widget.eventId}/analytics',
+                  ),
                 ),
                 _divider(),
                 _MenuItem(
@@ -352,7 +357,7 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
         title: const Text('Cancel Event?'),
         content: const Text(
           'Cancelling this event will notify all registered participants. '
-              'This action cannot be undone.',
+          'This action cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -391,15 +396,27 @@ class _ManageEventScreenState extends State<ManageEventScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _NavItem(icon: Icons.home_rounded, label: 'Home',
-                onTap: () => context.go('/organizer/home')),
-            _NavItem(icon: Icons.calendar_month_outlined, label: 'My Events',
-                onTap: () => context.go('/organizer/my-events')),
+            _NavItem(
+              icon: Icons.home_rounded,
+              label: 'Home',
+              onTap: () => context.go('/organizer/home'),
+            ),
+            _NavItem(
+              icon: Icons.calendar_month_outlined,
+              label: 'My Events',
+              onTap: () => context.go('/organizer/my-events'),
+            ),
             const SizedBox(width: 48),
-            _NavItem(icon: Icons.bar_chart_rounded, label: 'Analytics',
-                onTap: () => context.go('/organizer/analytics')),
-            _NavItem(icon: Icons.person_outline_rounded, label: 'Profile',
-                onTap: () => context.go('/organizer/profile')),
+            _NavItem(
+              icon: Icons.bar_chart_rounded,
+              label: 'Analytics',
+              onTap: () => context.go('/organizer/analytics'),
+            ),
+            _NavItem(
+              icon: Icons.person_outline_rounded,
+              label: 'Profile',
+              onTap: () => context.go('/organizer/profile'),
+            ),
           ],
         ),
       ),

@@ -111,10 +111,7 @@ class _EditEventScreenState extends State<EditEventScreen> {
             .select('club_id')
             .eq('user_id', userId),
 
-        _supabase
-            .from('event_categories')
-            .select()
-            .order('category_id'),
+        _supabase.from('event_categories').select().order('category_id'),
 
         _supabase
             .from('registration_roles')
@@ -181,10 +178,12 @@ class _EditEventScreenState extends State<EditEventScreen> {
 
       // Pre-fill roles
       for (final row in roleRows) {
-        _roles.add(EventRole(
-          name: (row['role_name'] ?? '').toString(),
-          price: (row['price'] as num?)?.toDouble() ?? 0,
-        ));
+        _roles.add(
+          EventRole(
+            name: (row['role_name'] ?? '').toString(),
+            price: (row['price'] as num?)?.toDouble() ?? 0,
+          ),
+        );
       }
 
       // Pre-fill add-ons (one row per (name, size) — show name + price)
@@ -193,10 +192,12 @@ class _EditEventScreenState extends State<EditEventScreen> {
         final addonName = (row['accessory_name'] ?? '').toString();
         if (!seenAddons.contains(addonName)) {
           seenAddons.add(addonName);
-          _addons.add(EventAddon(
-            name: addonName,
-            price: (row['price'] as num?)?.toDouble() ?? 0,
-          ));
+          _addons.add(
+            EventAddon(
+              name: addonName,
+              price: (row['price'] as num?)?.toDouble() ?? 0,
+            ),
+          );
         }
       }
 
@@ -283,12 +284,18 @@ class _EditEventScreenState extends State<EditEventScreen> {
             ListTile(
               leading: const Icon(Icons.photo_library_outlined, color: kNavy),
               title: const Text('Choose from Gallery'),
-              onTap: () { Navigator.pop(context); _pickImage(ImageSource.gallery); },
+              onTap: () {
+                Navigator.pop(context);
+                _pickImage(ImageSource.gallery);
+              },
             ),
             ListTile(
               leading: const Icon(Icons.camera_alt_outlined, color: kNavy),
               title: const Text('Take a Photo'),
-              onTap: () { Navigator.pop(context); _pickImage(ImageSource.camera); },
+              onTap: () {
+                Navigator.pop(context);
+                _pickImage(ImageSource.camera);
+              },
             ),
             const SizedBox(height: 8),
           ],
@@ -326,7 +333,9 @@ class _EditEventScreenState extends State<EditEventScreen> {
               DropdownButtonFormField<String>(
                 initialValue: selectedRole,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Registration Role'),
+                decoration: const InputDecoration(
+                  labelText: 'Registration Role',
+                ),
                 items: _availableRoleNames
                     .map((n) => DropdownMenuItem(value: n, child: Text(n)))
                     .toList(),
@@ -338,11 +347,16 @@ class _EditEventScreenState extends State<EditEventScreen> {
               const SizedBox(height: 12),
               TextField(
                 controller: priceCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
                 ],
-                decoration: const InputDecoration(labelText: 'Price', hintText: 'e.g. 500'),
+                decoration: const InputDecoration(
+                  labelText: 'Price',
+                  hintText: 'e.g. 500',
+                ),
               ),
             ],
           ),
@@ -377,7 +391,10 @@ class _EditEventScreenState extends State<EditEventScreen> {
       }
       setState(() => _roles.add(EventRole(name: name, price: price)));
     } else {
-      setState(() { existing.name = name; existing.price = price; });
+      setState(() {
+        existing.name = name;
+        existing.price = price;
+      });
     }
   }
 
@@ -397,17 +414,23 @@ class _EditEventScreenState extends State<EditEventScreen> {
             TextField(
               controller: nameCtrl,
               decoration: const InputDecoration(
-                  labelText: 'Add-on Name', hintText: 'e.g. T-shirt'),
+                labelText: 'Add-on Name',
+                hintText: 'e.g. T-shirt',
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: priceCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
               ],
               decoration: const InputDecoration(
-                  labelText: 'Price', hintText: 'e.g. 500'),
+                labelText: 'Price',
+                hintText: 'e.g. 500',
+              ),
             ),
           ],
         ),
@@ -434,10 +457,16 @@ class _EditEventScreenState extends State<EditEventScreen> {
     if (result == null || !mounted) return;
 
     if (existing == null) {
-      setState(() => _addons.add(
-          EventAddon(name: result['name'], price: result['price'])));
+      setState(
+        () => _addons.add(
+          EventAddon(name: result['name'], price: result['price']),
+        ),
+      );
     } else {
-      setState(() { existing.name = result['name']; existing.price = result['price']; });
+      setState(() {
+        existing.name = result['name'];
+        existing.price = result['price'];
+      });
     }
   }
 
@@ -501,18 +530,26 @@ class _EditEventScreenState extends State<EditEventScreen> {
         final user = _supabase.auth.currentUser!;
         final path =
             'events/${user.id}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        await _supabase.storage.from('event-images').uploadBinary(
-          path,
-          _newImageBytes!,
-          fileOptions: const FileOptions(contentType: 'image/jpeg'),
-        );
+        await _supabase.storage
+            .from('event-images')
+            .uploadBinary(
+              path,
+              _newImageBytes!,
+              fileOptions: const FileOptions(contentType: 'image/jpeg'),
+            );
         imageUrl = _supabase.storage.from('event-images').getPublicUrl(path);
       }
 
       // Build the accessories JSON — schema expects name, size, price.
       // We default size to 'one_size' since the edit form doesn't show sizes.
       final accessories = _addons
-          .map((a) => {'name': a.name.trim(), 'size': 'one_size', 'price': a.price})
+          .map(
+            (a) => {
+              'name': a.name.trim(),
+              'size': 'one_size',
+              'price': a.price,
+            },
+          )
           .toList();
 
       // Build the role prices JSON — schema expects role_name and price.
@@ -525,22 +562,25 @@ class _EditEventScreenState extends State<EditEventScreen> {
       /// It validates authority, updates the events table, and replaces
       /// categories, department restrictions, accessories, and role prices
       /// atomically in a single transaction.
-      await _supabase.rpc('update_event', params: {
-        'p_event_id': widget.eventId,
-        'p_name': name,
-        'p_event_date': _selectedDate!.toIso8601String().split('T')[0],
-        'p_venue': venue,
-        'p_capacity': capacity,
-        'p_category_ids': _selectedCategoryIds.toList(),
-        'p_club_id': _selectedClubId,
-        'p_description': null,
-        'p_start_time': _formatTime(_startTime),
-        'p_end_time': _formatTime(_endTime),
-        'p_image_url': imageUrl,
-        'p_department_ids': <int>[],
-        'p_accessories': accessories,
-        'p_role_prices': rolePrices,
-      });
+      await _supabase.rpc(
+        'update_event',
+        params: {
+          'p_event_id': widget.eventId,
+          'p_name': name,
+          'p_event_date': _selectedDate!.toIso8601String().split('T')[0],
+          'p_venue': venue,
+          'p_capacity': capacity,
+          'p_category_ids': _selectedCategoryIds.toList(),
+          'p_club_id': _selectedClubId,
+          'p_description': null,
+          'p_start_time': _formatTime(_startTime),
+          'p_end_time': _formatTime(_endTime),
+          'p_image_url': imageUrl,
+          'p_department_ids': <int>[],
+          'p_accessories': accessories,
+          'p_role_prices': rolePrices,
+        },
+      );
 
       if (!mounted) return;
       _showMessage('Event updated successfully!');
@@ -587,9 +627,11 @@ class _EditEventScreenState extends State<EditEventScreen> {
         children: [
           const Icon(Icons.error_outline, color: Colors.redAccent, size: 48),
           const SizedBox(height: 12),
-          Text('Could not load event.\n$_loadError',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: kTextSub)),
+          Text(
+            'Could not load event.\n$_loadError',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: kTextSub),
+          ),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _loadAll,
@@ -614,15 +656,23 @@ class _EditEventScreenState extends State<EditEventScreen> {
           EventRolePriceCard(
             roles: _roles,
             onAdd: () => _showRoleDialog(),
-            onEdit: (i) { if (i < _roles.length) _showRoleDialog(existing: _roles[i]); },
-            onDelete: (i) { if (i < _roles.length) setState(() => _roles.removeAt(i)); },
+            onEdit: (i) {
+              if (i < _roles.length) _showRoleDialog(existing: _roles[i]);
+            },
+            onDelete: (i) {
+              if (i < _roles.length) setState(() => _roles.removeAt(i));
+            },
           ),
           const SizedBox(height: 16),
           EventAddonCard(
             addons: _addons,
             onAdd: () => _showAddonDialog(),
-            onEdit: (i) { if (i < _addons.length) _showAddonDialog(existing: _addons[i]); },
-            onDelete: (i) { if (i < _addons.length) setState(() => _addons.removeAt(i)); },
+            onEdit: (i) {
+              if (i < _addons.length) _showAddonDialog(existing: _addons[i]);
+            },
+            onDelete: (i) {
+              if (i < _addons.length) setState(() => _addons.removeAt(i));
+            },
           ),
           const SizedBox(height: 28),
           // Cancel + Update buttons
@@ -640,8 +690,10 @@ class _EditEventScreenState extends State<EditEventScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text('Cancel',
-                      style: TextStyle(color: kNavy, fontWeight: FontWeight.w600)),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: kNavy, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -658,14 +710,20 @@ class _EditEventScreenState extends State<EditEventScreen> {
                   ),
                   child: _saving
                       ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
-                  )
-                      : const Text('Update Event',
-                      style: TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.bold)),
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Update Event',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -696,51 +754,67 @@ class _EditEventScreenState extends State<EditEventScreen> {
               border: Border.all(color: kBorder),
               image: _newImageBytes != null
                   ? DecorationImage(
-                  image: MemoryImage(_newImageBytes!), fit: BoxFit.cover)
+                      image: MemoryImage(_newImageBytes!),
+                      fit: BoxFit.cover,
+                    )
                   : showExisting
                   ? DecorationImage(
-                  image: NetworkImage(_existingImageUrl!),
-                  fit: BoxFit.cover)
+                      image: NetworkImage(_existingImageUrl!),
+                      fit: BoxFit.cover,
+                    )
                   : null,
             ),
             child: (_newImageBytes != null || showExisting)
                 ? Align(
-              alignment: Alignment.bottomRight,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
+                    alignment: Alignment.bottomRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.edit, color: Colors.white, size: 14),
+                            SizedBox(width: 4),
+                            Text(
+                              'Change',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.edit, color: Colors.white, size: 14),
-                      SizedBox(width: 4),
-                      Text('Change',
-                          style: TextStyle(
-                              color: Colors.white, fontSize: 12)),
+                      Icon(
+                        Icons.add_photo_alternate_outlined,
+                        size: 36,
+                        color: kTextSub,
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Tap to upload event image',
+                        style: TextStyle(color: kTextSub, fontSize: 13),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Optional — banner, poster, or cover photo',
+                        style: TextStyle(color: kTextSub, fontSize: 11),
+                      ),
                     ],
                   ),
-                ),
-              ),
-            )
-                : const Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.add_photo_alternate_outlined,
-                    size: 36, color: kTextSub),
-                SizedBox(height: 8),
-                Text('Tap to upload event image',
-                    style: TextStyle(color: kTextSub, fontSize: 13)),
-                SizedBox(height: 4),
-                Text('Optional — banner, poster, or cover photo',
-                    style: TextStyle(color: kTextSub, fontSize: 11)),
-              ],
-            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -752,8 +826,8 @@ class _EditEventScreenState extends State<EditEventScreen> {
         GestureDetector(
           onTap: () async {
             final today = DateUtils.dateOnly(DateTime.now());
-            final init = _selectedDate != null &&
-                !_selectedDate!.isBefore(today)
+            final init =
+                _selectedDate != null && !_selectedDate!.isBefore(today)
                 ? _selectedDate!
                 : today;
             final picked = await showDatePicker(
@@ -779,15 +853,18 @@ class _EditEventScreenState extends State<EditEventScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.calendar_month_outlined,
-                    color: kTextSub, size: 18),
+                const Icon(
+                  Icons.calendar_month_outlined,
+                  color: kTextSub,
+                  size: 18,
+                ),
                 const SizedBox(width: 10),
                 Text(
                   _selectedDate == null
                       ? 'Select date'
                       : '${_selectedDate!.day.toString().padLeft(2, '0')}/'
-                      '${_selectedDate!.month.toString().padLeft(2, '0')}/'
-                      '${_selectedDate!.year}',
+                            '${_selectedDate!.month.toString().padLeft(2, '0')}/'
+                            '${_selectedDate!.year}',
                   style: TextStyle(
                     color: _selectedDate == null ? kTextSub : kTextMain,
                     fontSize: 14,
@@ -802,9 +879,12 @@ class _EditEventScreenState extends State<EditEventScreen> {
         _textField(_venueCtrl, 'e.g. Main Auditorium'),
         const SizedBox(height: 16),
         _label('Capacity'),
-        _textField(_capacityCtrl, 'e.g. 500',
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
+        _textField(
+          _capacityCtrl,
+          'e.g. 500',
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        ),
       ],
     );
   }
@@ -816,14 +896,17 @@ class _EditEventScreenState extends State<EditEventScreen> {
       children: [
         _label('Hosting Club'),
         if (_clubs.isEmpty)
-          const Text('No affiliated club found.',
-              style: TextStyle(color: Colors.redAccent))
+          const Text(
+            'No affiliated club found.',
+            style: TextStyle(color: Colors.redAccent),
+          )
         else
           DropdownButtonFormField<int>(
             // The selected value must match exactly one item in the list.
-            value: _clubs.any(
+            initialValue:
+                _clubs.any(
                   (club) => (club['club_id'] as num).toInt() == _selectedClubId,
-            )
+                )
                 ? _selectedClubId
                 : null,
             isExpanded: true,
@@ -834,15 +917,16 @@ class _EditEventScreenState extends State<EditEventScreen> {
               ),
             ),
             // Use a map keyed by club_id to prevent duplicate dropdown values.
-            items: {
-              for (final club in _clubs)
-                (club['club_id'] as num).toInt(): club,
-            }.values.map((club) {
-              return DropdownMenuItem<int>(
-                value: (club['club_id'] as num).toInt(),
-                child: Text(club['club_name'].toString()),
-              );
-            }).toList(),
+            items:
+                {
+                  for (final club in _clubs)
+                    (club['club_id'] as num).toInt(): club,
+                }.values.map((club) {
+                  return DropdownMenuItem<int>(
+                    value: (club['club_id'] as num).toInt(),
+                    child: Text(club['club_name'].toString()),
+                  );
+                }).toList(),
             onChanged: (value) {
               setState(() => _selectedClubId = value);
             },
@@ -877,13 +961,16 @@ class _EditEventScreenState extends State<EditEventScreen> {
                 onPressed: () async {
                   final t = await showTimePicker(
                     context: context,
-                    initialTime: _startTime ?? const TimeOfDay(hour: 9, minute: 0),
+                    initialTime:
+                        _startTime ?? const TimeOfDay(hour: 9, minute: 0),
                   );
                   if (t != null) setState(() => _startTime = t);
                 },
                 icon: const Icon(Icons.access_time),
-                label: Text('Start: ${_displayTime(_startTime)}',
-                    overflow: TextOverflow.ellipsis),
+                label: Text(
+                  'Start: ${_displayTime(_startTime)}',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -892,13 +979,16 @@ class _EditEventScreenState extends State<EditEventScreen> {
                 onPressed: () async {
                   final t = await showTimePicker(
                     context: context,
-                    initialTime: _endTime ?? const TimeOfDay(hour: 17, minute: 0),
+                    initialTime:
+                        _endTime ?? const TimeOfDay(hour: 17, minute: 0),
                   );
                   if (t != null) setState(() => _endTime = t);
                 },
                 icon: const Icon(Icons.access_time_filled),
-                label: Text('End: ${_displayTime(_endTime)}',
-                    overflow: TextOverflow.ellipsis),
+                label: Text(
+                  'End: ${_displayTime(_endTime)}',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ],
@@ -926,11 +1016,14 @@ class _EditEventScreenState extends State<EditEventScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title,
-                style: const TextStyle(
-                    color: kNavy,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15)),
+            Text(
+              title,
+              style: const TextStyle(
+                color: kNavy,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
             const SizedBox(height: 16),
             ...children,
           ],
@@ -941,43 +1034,44 @@ class _EditEventScreenState extends State<EditEventScreen> {
 
   Widget _label(String text) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
-    child: Text(text,
-        style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: kTextMain)),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: kTextMain,
+      ),
+    ),
   );
 
   Widget _textField(
-      TextEditingController ctrl,
-      String hint, {
-        TextInputType? keyboardType,
-        List<TextInputFormatter>? inputFormatters,
-      }) =>
-      TextFormField(
-        controller: ctrl,
-        keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
-        style: const TextStyle(fontSize: 14, color: kTextMain),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: const TextStyle(color: kTextSub, fontSize: 14),
-          contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: kBorder),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: kBorder),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: kNavy, width: 1.5),
-          ),
-        ),
-      );
+    TextEditingController ctrl,
+    String hint, {
+    TextInputType? keyboardType,
+    List<TextInputFormatter>? inputFormatters,
+  }) => TextFormField(
+    controller: ctrl,
+    keyboardType: keyboardType,
+    inputFormatters: inputFormatters,
+    style: const TextStyle(fontSize: 14, color: kTextMain),
+    decoration: InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: kTextSub, fontSize: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: kBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: kBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: kNavy, width: 1.5),
+      ),
+    ),
+  );
 }

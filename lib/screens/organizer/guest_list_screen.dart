@@ -6,6 +6,7 @@
 /// Organizers can review submitted payments via the review_payment() RPC.
 /// Reads from: registration, users, payments tables (via registration_balance view).
 /// Navigated to from manage_event_screen.dart.
+library;
 
 import 'package:event_hive/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -78,7 +79,10 @@ class _GuestListScreenState extends State<GuestListScreen>
   /// Uses the event_registrant view defined in the schema, which already
   /// filters to events the signed-in organizer manages.
   Future<void> _loadGuests() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       // event_registrant view joins registration + users + departments
       // and filters by can_manage_event() so only authorized organizers see this
@@ -102,7 +106,7 @@ class _GuestListScreenState extends State<GuestListScreen>
             .inFilter('registration_id', regIds);
         for (final b in balRows as List) {
           balanceMap[b['registration_id'].toString()] =
-          Map<String, dynamic>.from(b);
+              Map<String, dynamic>.from(b);
         }
       }
 
@@ -112,10 +116,10 @@ class _GuestListScreenState extends State<GuestListScreen>
         final bal = balanceMap[rid] ?? {};
         return {
           ...Map<String, dynamic>.from(r),
-          'total_amount'  : bal['total_amount'] ?? 0,
-          'paid_amount'   : bal['paid_amount'] ?? 0,
+          'total_amount': bal['total_amount'] ?? 0,
+          'paid_amount': bal['paid_amount'] ?? 0,
           'payment_status': r['payment_status'] ?? 'unpaid',
-          'waiting_count' : bal['waiting_count'] ?? 0,
+          'waiting_count': bal['waiting_count'] ?? 0,
           'next_payment_id': bal['next_payment_id'],
         };
       }).toList();
@@ -128,7 +132,10 @@ class _GuestListScreenState extends State<GuestListScreen>
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _error = e.toString(); _loading = false; });
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
     }
   }
 
@@ -140,7 +147,8 @@ class _GuestListScreenState extends State<GuestListScreen>
         // Tab filter — maps payment_status to tab keys
         final ps = (r['payment_status'] ?? '').toString().toLowerCase();
         final st = (r['status'] ?? '').toString().toLowerCase();
-        final matchesTab = _filter == 'all' ||
+        final matchesTab =
+            _filter == 'all' ||
             (_filter == 'paid' && ps == 'paid') ||
             (_filter == 'pending' && st == 'pending') ||
             (_filter == 'cancelled' && st == 'cancelled');
@@ -174,9 +182,13 @@ class _GuestListScreenState extends State<GuestListScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, set) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Review Payment',
-              style: TextStyle(color: kNavy, fontWeight: FontWeight.bold)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text(
+            'Review Payment',
+            style: TextStyle(color: kNavy, fontWeight: FontWeight.bold),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -207,9 +219,13 @@ class _GuestListScreenState extends State<GuestListScreen>
               if (approve)
                 TextField(
                   controller: amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d*\.?\d{0,2}'),
+                    ),
                   ],
                   decoration: const InputDecoration(
                     labelText: 'Amount Received',
@@ -236,8 +252,10 @@ class _GuestListScreenState extends State<GuestListScreen>
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: kNavy),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Confirm',
-                  style: TextStyle(color: Colors.white)),
+              child: const Text(
+                'Confirm',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         ),
@@ -265,12 +283,15 @@ class _GuestListScreenState extends State<GuestListScreen>
 
       // Calls the schema's review_payment() SECURITY DEFINER RPC.
       // Only organizers of this event (or admins) can call this.
-      await _supabase.rpc('review_payment', params: {
-        'p_payment_id'      : paymentId,
-        'p_approve'         : approve,
-        'p_received_amount' : approve ? amount : null,
-        'p_note'            : approve ? null : note,
-      });
+      await _supabase.rpc(
+        'review_payment',
+        params: {
+          'p_payment_id': paymentId,
+          'p_approve': approve,
+          'p_received_amount': approve ? amount : null,
+          'p_note': approve ? null : note,
+        },
+      );
 
       _msg(approve ? 'Payment approved!' : 'Payment rejected.');
       await _loadGuests(); // refresh the list
@@ -297,8 +318,10 @@ class _GuestListScreenState extends State<GuestListScreen>
       backgroundColor: kBg,
       appBar: AppBar(
         backgroundColor: kNavy,
-        title: const Text('Guest List & Payments',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Guest List & Payments',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => context.go('/organizer/event/${widget.eventId}'),
@@ -331,8 +354,10 @@ class _GuestListScreenState extends State<GuestListScreen>
                 prefixIcon: const Icon(Icons.search, color: kTextSub),
                 filled: true,
                 fillColor: Colors.white,
-                contentPadding:
-                const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 16,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: const BorderSide(color: kBorder),
@@ -353,8 +378,7 @@ class _GuestListScreenState extends State<GuestListScreen>
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Total Registered: ${_all.length}',
-                  style: const TextStyle(
-                      color: kTextSub, fontSize: 12),
+                  style: const TextStyle(color: kTextSub, fontSize: 12),
                 ),
               ),
             ),
@@ -375,8 +399,11 @@ class _GuestListScreenState extends State<GuestListScreen>
           children: [
             const Icon(Icons.error_outline, color: Colors.redAccent, size: 48),
             const SizedBox(height: 12),
-            Text(_error!, textAlign: TextAlign.center,
-                style: const TextStyle(color: kTextSub)),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: kTextSub),
+            ),
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _loadGuests,
@@ -399,7 +426,7 @@ class _GuestListScreenState extends State<GuestListScreen>
       child: ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: _filtered.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (_, i) => _GuestCard(
           guest: _filtered[i],
           onReview: () => _reviewPayment(_filtered[i]),
@@ -433,9 +460,10 @@ class _GuestCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 6,
-              offset: const Offset(0, 2))
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
       padding: const EdgeInsets.all(14),
@@ -446,8 +474,7 @@ class _GuestCard extends StatelessWidget {
             backgroundColor: kNavy.withValues(alpha: 0.1),
             child: Text(
               name.isNotEmpty ? name[0].toUpperCase() : '?',
-              style: const TextStyle(
-                  color: kNavy, fontWeight: FontWeight.bold),
+              style: const TextStyle(color: kNavy, fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(width: 12),
@@ -457,19 +484,24 @@ class _GuestCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name,
-                    style: const TextStyle(
-                        color: kNavy,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14)),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    color: kNavy,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(studentId,
-                    style: const TextStyle(
-                        color: kTextSub, fontSize: 12)),
+                Text(
+                  studentId,
+                  style: const TextStyle(color: kTextSub, fontSize: 12),
+                ),
                 const SizedBox(height: 2),
-                Text(role,
-                    style: const TextStyle(
-                        color: kTextSub, fontSize: 12)),
+                Text(
+                  role,
+                  style: const TextStyle(color: kTextSub, fontSize: 12),
+                ),
               ],
             ),
           ),
@@ -483,9 +515,10 @@ class _GuestCard extends StatelessWidget {
                     ? total.toInt().toString()
                     : total.toStringAsFixed(2),
                 style: const TextStyle(
-                    color: kNavy,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14),
+                  color: kNavy,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
               ),
               const SizedBox(height: 4),
               _StatusPill(label: payStatus),
@@ -496,16 +529,21 @@ class _GuestCard extends StatelessWidget {
                   onTap: onReview,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: kAmber,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text('Review',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Review',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -534,27 +572,34 @@ class _StatusPill extends StatelessWidget {
     Color fg;
     switch (label.toLowerCase()) {
       case 'paid':
-        bg = const Color(0xFFD4F4DD); fg = const Color(0xFF1A7A3A);
+        bg = const Color(0xFFD4F4DD);
+        fg = const Color(0xFF1A7A3A);
         break;
       case 'pending':
       case 'unpaid':
-        bg = const Color(0xFFFFF3CD); fg = const Color(0xFF856404);
+        bg = const Color(0xFFFFF3CD);
+        fg = const Color(0xFF856404);
         break;
       case 'cancelled':
       case 'failed':
       case 'refund_pending':
-        bg = const Color(0xFFFFE0E0); fg = const Color(0xFFD32F2F);
+        bg = const Color(0xFFFFE0E0);
+        fg = const Color(0xFFD32F2F);
         break;
       default:
-        bg = const Color(0xFFE3EEFF); fg = const Color(0xFF1A55CC);
+        bg = const Color(0xFFE3EEFF);
+        fg = const Color(0xFF1A55CC);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-          color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(label,
-          style: TextStyle(
-              color: fg, fontSize: 10, fontWeight: FontWeight.w600)),
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }
