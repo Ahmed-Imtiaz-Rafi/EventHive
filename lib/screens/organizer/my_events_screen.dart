@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Shows all events that belong to the signed-in organizer.
-/// Events are identified via the event_organizer table, which links
-/// a user_id to the event_ids they manage.
+/// Splits into two sections: upcoming/active and ended/cancelled.
+/// Ended/cancelled section can be hidden with a toggle.
 class MyEventsScreen extends StatefulWidget {
   const MyEventsScreen({super.key});
 
@@ -18,8 +18,12 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
   final _supabase = Supabase.instance.client;
 
   List<Map<String, dynamic>> _events = [];
+  Map<String, int> _seatCounts = {};
   bool _loading = true;
   String? _error;
+
+  // Controls whether ended/cancelled events are shown
+  bool _showOld = false;
 
   @override
   void initState() {
@@ -27,19 +31,15 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
     _loadEvents();
   }
 
-  /// Fetches the current organizer's events by joining event_organizer → events.
-  /// Only events linked to the signed-in user appear here.
   Future<void> _loadEvents() async {
     setState(() {
       _loading = true;
       _error = null;
     });
-
     try {
       final userId = _supabase.auth.currentUser?.id;
       if (userId == null) throw Exception('Not signed in.');
 
-      // Step 1: get event IDs this organizer owns
       final orgRows = await _supabase
           .from('event_organizer')
           .select('event_id')
@@ -58,16 +58,29 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
         return;
       }
 
-      // Step 2: fetch full event rows for those IDs
       final rows = await _supabase
           .from('events')
           .select()
           .inFilter('event_id', eventIds)
           .order('event_date', ascending: false);
 
+      // Count pending+confirmed registrations per event
+      final seatRows = await _supabase
+          .from('registration')
+          .select('event_id')
+          .inFilter('event_id', eventIds)
+          .inFilter('status', ['pending', 'confirmed']);
+
+      final counts = <String, int>{};
+      for (final r in seatRows as List) {
+        final id = r['event_id'].toString();
+        counts[id] = (counts[id] ?? 0) + 1;
+      }
+
       if (!mounted) return;
       setState(() {
         _events = List<Map<String, dynamic>>.from(rows);
+        _seatCounts = counts;
         _loading = false;
       });
     } catch (e) {
@@ -77,6 +90,16 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// Returns true if the event is effectively over (past date or cancelled).
+  bool _isOld(Map<String, dynamic> ev) {
+    final status = (ev['status'] ?? '').toString();
+    if (status == 'cancelled') return true;
+    final dateStr = (ev['event_date'] ?? '').toString();
+    if (dateStr.isEmpty) return false;
+    final date = DateTime.tryParse(dateStr);
+    return date != null && date.isBefore(DateTime.now());
   }
 
   @override
@@ -94,7 +117,6 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
           onPressed: () => context.go('/organizer/home'),
         ),
         actions: [
-          // Pull-to-refresh button in the app bar
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             onPressed: _loadEvents,
@@ -114,9 +136,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
   }
 
   Widget _buildBody() {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    if (_loading) return const Center(child: CircularProgressIndicator());
 
     if (_error != null) {
       return Center(
@@ -183,25 +203,104 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
       );
     }
 
+    // Split into active/upcoming and ended/cancelled
+    final active = _events.where((e) => !_isOld(e)).toList();
+    final old = _events.where((e) => _isOld(e)).toList();
+
     return RefreshIndicator(
       onRefresh: _loadEvents,
-      child: ListView.separated(
+      child: ListView(
         padding: const EdgeInsets.all(16),
-        itemCount: _events.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final event = _events[index];
-          return _EventCard(
-            event: event,
-            // Tapping a card opens the Event Details / Manage screen
-            onTap: () => context.go('/organizer/event/${event['event_id']}'),
-          );
-        },
+        children: [
+          // ── Active / upcoming events ──────────────────────────────────
+          if (active.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  'No upcoming events.',
+                  style: TextStyle(color: kTextSub),
+                ),
+              ),
+            )
+          else
+            ...active.map(
+              (ev) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _buildCard(ev),
+              ),
+            ),
+
+          // ── Ended / cancelled toggle ──────────────────────────────────
+          if (old.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            GestureDetector(
+              onTap: () => setState(() => _showOld = !_showOld),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: kBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.history, color: kTextSub, size: 18),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${old.length} ended / cancelled event${old.length == 1 ? '' : 's'}',
+                      style: const TextStyle(
+                        color: kTextSub,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      _showOld
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      color: kTextSub,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_showOld) ...[
+              const SizedBox(height: 10),
+              ...old.map(
+                (ev) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _buildCard(ev, dimmed: true),
+                ),
+              ),
+            ],
+          ],
+
+          const SizedBox(height: 24),
+        ],
       ),
     );
   }
 
-  // Bottom nav — My Events tab highlighted
+  Widget _buildCard(Map<String, dynamic> event, {bool dimmed = false}) {
+    final eventId = event['event_id'].toString();
+    final capacity = (event['capacity'] as num?)?.toInt() ?? 0;
+    final registered = _seatCounts[eventId] ?? 0;
+    return Opacity(
+      opacity: dimmed ? 0.6 : 1.0,
+      child: _EventCard(
+        event: event,
+        registered: registered,
+        available: (capacity - registered).clamp(0, capacity),
+        onTap: () => context.go('/organizer/event/$eventId'),
+      ),
+    );
+  }
+
   Widget _buildBottomNav(BuildContext context) {
     return BottomAppBar(
       color: Colors.white,
@@ -222,7 +321,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
             _NavItem(
               icon: Icons.calendar_month_outlined,
               label: 'My Events',
-              selected: true, // this tab is active
+              selected: true,
               onTap: () {},
             ),
             const SizedBox(width: 48),
@@ -245,12 +344,18 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
   }
 }
 
-/// A card showing one event's image, name, date, venue, club, and status.
 class _EventCard extends StatelessWidget {
   final Map<String, dynamic> event;
+  final int registered;
+  final int available;
   final VoidCallback onTap;
 
-  const _EventCard({required this.event, required this.onTap});
+  const _EventCard({
+    required this.event,
+    required this.registered,
+    required this.available,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -260,7 +365,6 @@ class _EventCard extends StatelessWidget {
     final venue = (event['venue'] ?? '').toString();
     final club = (event['hosting_org'] ?? '').toString();
     final status = (event['status'] ?? 'active').toString();
-    final capacity = (event['capacity'] as num?)?.toInt() ?? 0;
 
     return InkWell(
       onTap: onTap,
@@ -280,7 +384,7 @@ class _EventCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Event thumbnail
+            // Thumbnail
             ClipRRect(
               borderRadius: const BorderRadius.horizontal(
                 left: Radius.circular(16),
@@ -297,7 +401,7 @@ class _EventCard extends StatelessWidget {
                           progress == null ? child : _placeholder(),
                     ),
             ),
-            // Event details
+            // Details
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -316,7 +420,8 @@ class _EventCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        StatusBadge(status: status),
+                        // Pass eventDate so badge can show "Ended" for past events
+                        StatusBadge(status: status, eventDate: date),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -326,7 +431,42 @@ class _EventCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     _infoRow(Icons.groups_outlined, club),
                     const SizedBox(height: 4),
-                    _infoRow(Icons.people_outline, 'Capacity: $capacity'),
+                    // Registration count + seats left
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.how_to_reg_outlined,
+                          size: 13,
+                          color: kTextSub,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$registered registered',
+                          style: const TextStyle(color: kTextSub, fontSize: 12),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(width: 1, height: 10, color: kBorder),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.event_seat_outlined,
+                          size: 13,
+                          color: available == 0
+                              ? Colors.redAccent
+                              : const Color(0xFF1A7A3A),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          available == 0 ? 'Full' : '$available seats left',
+                          style: TextStyle(
+                            color: available == 0
+                                ? Colors.redAccent
+                                : const Color(0xFF1A7A3A),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -337,21 +477,19 @@ class _EventCard extends StatelessWidget {
     );
   }
 
-  Widget _infoRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 13, color: kTextSub),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            text,
-            style: const TextStyle(color: kTextSub, fontSize: 12),
-            overflow: TextOverflow.ellipsis,
-          ),
+  Widget _infoRow(IconData icon, String text) => Row(
+    children: [
+      Icon(icon, size: 13, color: kTextSub),
+      const SizedBox(width: 4),
+      Flexible(
+        child: Text(
+          text,
+          style: const TextStyle(color: kTextSub, fontSize: 12),
+          overflow: TextOverflow.ellipsis,
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 
   Widget _placeholder() => Container(
     width: 90,
