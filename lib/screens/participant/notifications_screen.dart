@@ -1,30 +1,54 @@
 import 'package:event_hive/core/theme/app_theme.dart';
 import 'package:event_hive/core/utils/time_ago.dart';
-import 'package:event_hive/model/common/announcement.dart';
+import 'package:event_hive/model/common/app_notification.dart';
 import 'package:event_hive/provider/common/notification_provider.dart';
 import 'package:event_hive/widgets/common/app_header_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-/// The messages organizers and admins sent to this user, newest first.
+/// Everything sent to this user, newest first: announcements from
+/// organizers and admins, and messages the database creates by itself
+/// (registration confirmed or cancelled, payment verified or rejected,
+/// refund sent, event reminder).
 ///
-/// Unread ones have a navy icon and an amber dot; tapping one marks it as
-/// read, which also lowers the badges on Home and Profile. Pulling the
-/// list down fetches fresh data.
+/// Unread ones have an amber dot. Tapping one marks it as read, which also
+/// lowers the badges on Home and Profile, and opens what it is about: the
+/// registration or the event. Pulling the list down fetches fresh data.
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
-  /// Marks [item] as read and refreshes everything that counts them.
-  Future<void> _open(WidgetRef ref, Announcement item) async {
-    if (item.isRead) return;
-    await ref.read(announcementActionsProvider).markRead(item.id);
-    ref.invalidate(myAnnouncementsProvider);
-    ref.invalidate(unreadNotificationsProvider);
+  /// Where tapping [item] leads, or null when it is not about anything
+  /// specific (a message from a club).
+  String? _routeFor(AppNotification item) {
+    if (item.registrationId != null) {
+      return '/participant/my-events/registration/${item.registrationId}';
+    }
+    if (item.eventId != null) return '/participant/event/${item.eventId}';
+    return null;
+  }
+
+  /// Marks [item] as read, refreshes everything that counts them, and
+  /// opens what it is about.
+  Future<void> _open(BuildContext context, AppNotification item) async {
+    // Kept now: the screen may be gone when the request finishes, and a
+    // disposed screen's own ref must not be used.
+    final container = ProviderScope.containerOf(context);
+
+    if (!item.isRead) {
+      await container.read(notificationActionsProvider).markRead(item);
+      container.invalidate(myNotificationsProvider);
+      container.invalidate(unreadNotificationsProvider);
+    }
+
+    if (!context.mounted) return;
+    final route = _routeFor(item);
+    if (route != null) context.push(route);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final request = ref.watch(myAnnouncementsProvider);
+    final request = ref.watch(myNotificationsProvider);
 
     return Scaffold(
       backgroundColor: kBg,
@@ -60,7 +84,7 @@ class NotificationsScreen extends ConsumerWidget {
                           const SizedBox(height: 12),
                           ElevatedButton(
                             onPressed: () =>
-                                ref.invalidate(myAnnouncementsProvider),
+                                ref.invalidate(myNotificationsProvider),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: kNavy,
                               foregroundColor: Colors.white,
@@ -79,7 +103,7 @@ class NotificationsScreen extends ConsumerWidget {
                       // The badges reload too.
                       ref.invalidate(unreadNotificationsProvider);
                       // Returned, so the spinner stays until the list is back.
-                      return ref.refresh(myAnnouncementsProvider.future);
+                      return ref.refresh(myNotificationsProvider.future);
                     },
                     child: list.isEmpty
                         // A scrollable message, so pull-to-refresh still works.
@@ -103,7 +127,7 @@ class NotificationsScreen extends ConsumerWidget {
                                 const SizedBox(height: 12),
                             itemBuilder: (context, i) => _NotificationCard(
                               item: list[i],
-                              onTap: () => _open(ref, list[i]),
+                              onTap: () => _open(context, list[i]),
                             ),
                           ),
                   ),
@@ -117,17 +141,54 @@ class NotificationsScreen extends ConsumerWidget {
   }
 }
 
-/// One message: icon, title, text, how long ago, and an amber dot while
-/// unread.
+/// The colored square on a message: its icon and colors, by kind.
+({IconData icon, Color background, Color foreground}) _visualFor(String kind) {
+  switch (kind) {
+    case 'registration_confirmed':
+      return (icon: Icons.check, background: kSuccessSurface, foreground: kSuccess);
+    case 'registration_cancelled':
+      return (icon: Icons.close, background: kDangerSurface, foreground: kDanger);
+    case 'payment_rejected':
+      return (
+        icon: Icons.error_outline,
+        background: kDangerSurface,
+        foreground: kDanger,
+      );
+    case 'payment_verified':
+      return (
+        icon: Icons.payments_outlined,
+        background: kAmberSurface,
+        foreground: kAmber,
+      );
+    case 'refund_recorded':
+      return (
+        icon: Icons.currency_exchange,
+        background: kAmberSurface,
+        foreground: kAmber,
+      );
+    case 'event_reminder':
+      return (icon: Icons.event_outlined, background: kInfoSurface, foreground: kInfo);
+    default:
+      // Announcements from organizers, admins and clubs.
+      return (
+        icon: Icons.campaign_outlined,
+        background: kBorder,
+        foreground: kTextMain,
+      );
+  }
+}
+
+/// One message: a colored icon, title, text, how long ago, and an amber
+/// dot while unread.
 class _NotificationCard extends StatelessWidget {
-  final Announcement item;
+  final AppNotification item;
   final VoidCallback onTap;
 
   const _NotificationCard({required this.item, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final unread = !item.isRead;
+    final visual = _visualFor(item.kind);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -148,17 +209,10 @@ class _NotificationCard extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: unread ? kNavy : kBorder,
+                  color: visual.background,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  // A message about one event, or from a club.
-                  item.scope == 'event'
-                      ? Icons.event_outlined
-                      : Icons.campaign_outlined,
-                  size: 20,
-                  color: unread ? Colors.white : kTextSub,
-                ),
+                child: Icon(visual.icon, size: 20, color: visual.foreground),
               ),
               const SizedBox(width: 12),
 
@@ -195,7 +249,7 @@ class _NotificationCard extends StatelessWidget {
               ),
 
               // Unread marker.
-              if (unread) ...[
+              if (!item.isRead) ...[
                 const SizedBox(width: 8),
                 Container(
                   width: 8,

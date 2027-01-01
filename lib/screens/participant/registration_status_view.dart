@@ -8,13 +8,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// What a registration looks like once there is nothing left to pay:
-/// confirmed, waiting for an organizer to review a payment, or closed.
+/// confirmed, waiting for an organizer to review a payment, cancelled
+/// (with a refund pending or sent), or closed.
 ///
 /// Shown inside the Payment screen for those states, and reached from My
-/// events. It reads the registration (event, role, add-ons) through
-/// [registrationDetailsProvider]; [balance] only identifies which one.
-/// A confirmed registration offers "View ticket"; a live one that has not
-/// taken place yet also offers "Cancel registration".
+/// events. It reads the registration (event, role, add-ons, notes)
+/// through [registrationDetailsProvider]; [balance] only identifies which
+/// one. A confirmed registration offers "View ticket"; a live one that has
+/// not taken place yet also offers "Cancel registration".
 class RegistrationStatusView extends ConsumerWidget {
   final RegistrationBalance balance;
   const RegistrationStatusView({super.key, required this.balance});
@@ -63,13 +64,17 @@ class RegistrationStatusView extends ConsumerWidget {
   }
 }
 
+/// True when [text] holds something worth showing.
+bool _has(String? text) => text != null && text.trim().isNotEmpty;
+
 /// The status page for one registration.
 class _StatusContent extends StatelessWidget {
   final MyRegistration reg;
   const _StatusContent({required this.reg});
 
   /// Where this registration's own pages live (inside the My events tab).
-  String get _base => '/participant/my-events/registration/${reg.registrationId}';
+  String get _base =>
+      '/participant/my-events/registration/${reg.registrationId}';
 
   @override
   Widget build(BuildContext context) {
@@ -87,12 +92,19 @@ class _StatusContent extends StatelessWidget {
       icon = Icons.check;
       title = 'Registration confirmed!';
       subtitle = 'You are registered for ${reg.eventTitle}.';
+    } else if (reg.status == 'refunded') {
+      icon = Icons.currency_exchange;
+      title = 'Refund sent';
+      subtitle = 'This registration was cancelled and your refund was sent.';
+    } else if (reg.isDead && reg.paymentStatus == 'refund_pending') {
+      icon = Icons.close;
+      title = 'Registration cancelled';
+      subtitle =
+          'Your refund is pending. The organizers will send the money back.';
     } else if (reg.isDead) {
       icon = Icons.close;
       title = 'Registration closed';
-      subtitle = reg.paymentStatus == 'refund_pending'
-          ? 'This registration was cancelled. Your refund is pending.'
-          : 'This registration was cancelled or its payment time ended.';
+      subtitle = 'This registration was cancelled or its payment time ended.';
     } else {
       icon = Icons.hourglass_empty;
       title = 'Payment submitted';
@@ -100,6 +112,14 @@ class _StatusContent extends StatelessWidget {
           'An organizer will check your transaction. You will be '
           'confirmed once it is approved.';
     }
+
+    // Notes written by an administrator or an organizer, when there are any.
+    final notes = <(String, String)>[
+      if (reg.isDead && _has(reg.cancelNote))
+        ('Reason for cancellation', reg.cancelNote!.trim()),
+      if (reg.status == 'refunded' && _has(reg.refundNote))
+        ('Note about your refund', reg.refundNote!.trim()),
+    ];
 
     return Column(
       children: [
@@ -148,6 +168,12 @@ class _StatusContent extends StatelessWidget {
                   DetailRow(label: 'Payment status', chip: reg.paymentLabel),
                 ],
               ),
+
+              // ---- Notes from the organizers ----
+              for (final (noteTitle, noteText) in notes) ...[
+                const SizedBox(height: 12),
+                _NoteCard(title: noteTitle, text: noteText),
+              ],
               const SizedBox(height: 16),
             ],
           ),
@@ -185,6 +211,43 @@ class _StatusContent extends StatelessWidget {
         else
           const SizedBox(height: 12),
       ],
+    );
+  }
+}
+
+/// A short message from the organizers: a small title and their text.
+class _NoteCard extends StatelessWidget {
+  final String title;
+  final String text;
+  const _NoteCard({required this.title, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kBorder,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: kTextMain,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            text,
+            style: const TextStyle(fontSize: 13, height: 1.4, color: kTextMain),
+          ),
+        ],
+      ),
     );
   }
 }

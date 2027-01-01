@@ -1,6 +1,7 @@
 import 'package:event_hive/core/theme/app_theme.dart';
 import 'package:event_hive/core/utils/price_format.dart';
 import 'package:event_hive/model/common/my_registration.dart';
+import 'package:event_hive/provider/common/notification_provider.dart';
 import 'package:event_hive/provider/participant/registration_provider.dart';
 import 'package:event_hive/widgets/common/app_header_bar.dart';
 import 'package:event_hive/widgets/common/registration_summary.dart';
@@ -84,6 +85,7 @@ class _CancelRegistrationScreenState
       ref.invalidate(myRegistrationsProvider);
       ref.invalidate(registrationDetailsProvider(widget.registrationId));
       ref.invalidate(registrationBalanceProvider(widget.registrationId));
+      ref.invalidate(unreadNotificationsProvider);
     } on RegistrationException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {

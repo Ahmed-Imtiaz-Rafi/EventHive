@@ -3,10 +3,12 @@ import 'package:event_hive/core/utils/item_icon.dart';
 import 'package:event_hive/core/utils/price_format.dart';
 import 'package:event_hive/model/common/event_accessory.dart';
 import 'package:event_hive/model/common/event_role.dart';
+import 'package:event_hive/provider/common/notification_provider.dart';
 import 'package:event_hive/provider/participant/registration_provider.dart';
 import 'package:event_hive/provider/participant/accessory_provider.dart';
 import 'package:event_hive/provider/participant/registration_draft_provider.dart';
 import 'package:event_hive/widgets/common/app_header_bar.dart';
+import 'package:event_hive/widgets/common/leave_registration_button.dart';
 import 'package:event_hive/widgets/common/profile_check.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,10 +43,11 @@ class EventAddonsScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AppHeaderBar(
+                AppHeaderBar(
                 title: 'Event add-ons',
                 // Without a previous screen, go back to choosing a role.
                 fallbackRoute: '/participant/event/$eventId/role',
+                trailing: const LeaveRegistrationButton(),
               ),
               const SizedBox(height: 16),
               Expanded(
@@ -600,6 +603,7 @@ class _ProceedButtonState extends ConsumerState<_ProceedButton> {
 
       // My events shows the new registration.
       ref.invalidate(myRegistrationsProvider);
+      ref.invalidate(unreadNotificationsProvider);
 
       // go replaces the stack: the choices are saved, so Back must not
       // return to them. The draft is cleared after the screen is gone.

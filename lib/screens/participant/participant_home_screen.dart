@@ -357,7 +357,11 @@ class _EventList extends ConsumerWidget {
         return RefreshIndicator(
           color: kNavy,
           // refresh = fetch again; the spinner stays until it finishes.
-          onRefresh: () => ref.refresh(upcomingEventsProvider.future),
+                    onRefresh: () {
+            // The bell badge refreshes with the list.
+            ref.invalidate(unreadNotificationsProvider);
+            return ref.refresh(upcomingEventsProvider.future);
+          },
           child: ListView.separated(
             // Keeps pull-to-refresh working even with only a few cards.
             physics: const AlwaysScrollableScrollPhysics(),

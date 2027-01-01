@@ -249,7 +249,7 @@ final paymentAccountsProvider = FutureProvider.autoDispose
 /// for. `events(...)` embeds the related event row.
 const _registrationColumns =
     'registration_id, status, payment_status, role_name, track_name, '
-    'total_amount, expires_at, '
+    'total_amount, expires_at, refund_note, cancel_note, '
     'events(event_id, name, event_date, start_time, venue, image_url, status)';
 
 /// All registrations of the logged-in student, newest first, for My
