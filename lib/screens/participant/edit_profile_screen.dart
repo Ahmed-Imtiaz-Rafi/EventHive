@@ -10,13 +10,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Lets the user change the profile fields the database allows: phone,
-/// student ID, department and profile picture. Username and email are
-/// shown but cannot be changed here.
+/// Lets the user change the profile fields the database allows: full
+/// name, phone, student ID, department and profile picture. Username and
+/// email are shown but cannot be changed here.
 ///
 /// Registering for an event needs both the student ID and the department,
 /// and the student ID must be unique, so a student ID another account
-/// already uses is refused with a clear message.
+/// already uses is refused with a clear message. The full name is
+/// optional; it is shown instead of the username where a name appears.
 class EditProfileScreen extends ConsumerWidget {
   const EditProfileScreen({super.key});
 
@@ -91,6 +92,7 @@ class _EditForm extends ConsumerStatefulWidget {
 
 class _EditFormState extends ConsumerState<_EditForm> {
   final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _fullNameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _studentCtrl;
   int? _departmentId;
@@ -104,6 +106,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
   @override
   void initState() {
     super.initState();
+    _fullNameCtrl = TextEditingController(text: widget.profile.fullName ?? '');
     _phoneCtrl = TextEditingController(text: widget.profile.phone ?? '');
     _studentCtrl = TextEditingController(text: widget.profile.studentId ?? '');
     _departmentId = widget.profile.departmentId;
@@ -111,14 +114,15 @@ class _EditFormState extends ConsumerState<_EditForm> {
 
   @override
   void dispose() {
+    _fullNameCtrl.dispose();
     _phoneCtrl.dispose();
     _studentCtrl.dispose();
     super.dispose();
   }
 
   /// Validates the fields and saves them. Empty fields are stored as
-  /// "nothing" (null), never as empty text, because the database treats
-  /// a missing student ID as an incomplete profile.
+  /// "nothing" (null), never as empty text: the database refuses a blank
+  /// full name and treats a missing student ID as an incomplete profile.
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -127,6 +131,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
       _error = null;
     });
 
+    final fullName = _fullNameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
     final studentId = _studentCtrl.text.trim();
 
@@ -134,6 +139,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
       await ref
           .read(profileActionsProvider)
           .save(
+            fullName: fullName.isEmpty ? null : fullName,
             phone: phone.isEmpty ? null : phone,
             studentId: studentId.isEmpty ? null : studentId,
             departmentId: _departmentId,
@@ -204,6 +210,19 @@ class _EditFormState extends ConsumerState<_EditForm> {
           const SizedBox(height: 16),
 
           // ---- Editable ----
+          _label('Full name'),
+          TextFormField(
+            controller: _fullNameCtrl,
+            enabled: !_busy,
+            textCapitalization: TextCapitalization.words,
+            // The database allows at most 80 characters.
+            inputFormatters: [LengthLimitingTextInputFormatter(80)],
+            decoration: const InputDecoration(
+              hintText: 'Your full name',
+              helperText: 'Optional. Shown on your profile and ticket.',
+            ),
+          ),
+          const SizedBox(height: 16),
           _label('Phone'),
           TextFormField(
             controller: _phoneCtrl,

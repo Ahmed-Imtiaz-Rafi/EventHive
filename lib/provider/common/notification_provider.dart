@@ -1,54 +1,63 @@
-import 'package:event_hive/model/common/announcement.dart';
+import 'package:event_hive/model/common/app_notification.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// The announcements the logged-in user may see, newest first, read from
-/// the `my_announcements` view (which already filters to the user's own
-/// events and clubs). `autoDispose` so it never shows another user's
-/// messages after a logout.
-final myAnnouncementsProvider = FutureProvider.autoDispose<
-  List<Announcement>
+/// Everything the logged-in user may see, newest first: announcements
+/// from organizers and admins plus the notifications the database creates
+/// about this user, read from the `my_notifications` view. `autoDispose`
+/// so it never shows another user's messages after a logout.
+final myNotificationsProvider = FutureProvider.autoDispose<
+  List<AppNotification>
 >((ref) async {
   final rows = await Supabase.instance.client
-      .from('my_announcements')
+      .from('my_notifications')
       .select()
       .order('created_at', ascending: false);
 
   return (rows as List)
-      .map((row) => Announcement.fromMap(row as Map<String, dynamic>))
+      .map((row) => AppNotification.fromMap(row as Map<String, dynamic>))
       .toList();
 });
 
-/// How many announcements the logged-in user has not read yet. Used by
-/// the badges on Home and Profile.
+/// How many messages the logged-in user has not read yet. Used by the
+/// badges on Home and Profile.
 final unreadNotificationsProvider = FutureProvider.autoDispose<int>((
   ref,
 ) async {
   final rows = await Supabase.instance.client
-      .from('my_announcements')
-      .select('announcement_id')
+      .from('my_notifications')
+      .select('id')
       .eq('is_read', false);
 
   return (rows as List).length;
 });
 
-/// Things the user can do to an announcement.
-class AnnouncementActions {
-  /// Records that the user has read it. Not important enough to bother
-  /// the user if it fails, so errors only go to the console.
-  Future<void> markRead(String announcementId) async {
+/// Things the user can do to a notification.
+class NotificationActions {
+  /// Records that the user has read [item]. Announcements and
+  /// notifications use different functions. Not important enough to
+  /// bother the user if it fails, so errors only go to the console.
+  Future<void> markRead(AppNotification item) async {
     try {
-      await Supabase.instance.client.rpc(
-        'mark_announcement_read',
-        params: {'p_announcement_id': announcementId},
-      );
+      final client = Supabase.instance.client;
+      if (item.isAnnouncement) {
+        await client.rpc(
+          'mark_announcement_read',
+          params: {'p_announcement_id': item.id},
+        );
+      } else {
+        await client.rpc(
+          'mark_notification_read',
+          params: {'p_notification_id': item.id},
+        );
+      }
     } catch (e) {
-      debugPrint('Could not mark the announcement as read: $e');
+      debugPrint('Could not mark the message as read: $e');
     }
   }
 }
 
-final announcementActionsProvider = Provider<AnnouncementActions>(
-  (ref) => AnnouncementActions(),
+final notificationActionsProvider = Provider<NotificationActions>(
+  (ref) => NotificationActions(),
 );

@@ -62,13 +62,20 @@ class MyRegistration {
   final String roleName;
   final String? trackName;
   final double total;
-  final double remaining;
+
   /// Money an organizer has verified so far (BDT).
   final double paid;
+  final double remaining;
 
   /// Payments submitted and not yet reviewed.
   final int waitingCount;
   final DateTime? expiresAt;
+
+  /// The organizer's note written when the refund was recorded.
+  final String? refundNote;
+
+  /// The reason an administrator gave when cancelling the registration.
+  final String? cancelNote;
   final List<RegistrationItem> items;
 
   const MyRegistration({
@@ -84,12 +91,22 @@ class MyRegistration {
     required this.roleName,
     required this.trackName,
     required this.total,
-    required this.remaining,
     required this.paid,
+    required this.remaining,
     required this.waitingCount,
     required this.expiresAt,
+    required this.refundNote,
+    required this.cancelNote,
     this.items = const [],
   });
+
+  /// Role, with the track when there is one: 'Performer · Music'.
+  String get roleLabel =>
+      trackName == null ? roleName : '$roleName · $trackName';
+
+  /// The add-ons as one line, or 'None'.
+  String get addOnsLabel =>
+      items.isEmpty ? 'None' : items.map((i) => i.label).join(', ');
 
   /// Still pending, but the payment window has ended and no payment is
   /// waiting. The database cancels these later; the app treats them as
@@ -132,21 +149,15 @@ class MyRegistration {
     return waitingCount > 0 ? 'In review' : 'Pending';
   }
 
-  /// Text for the "Payment status" row.
+  /// Text for the "Payment status" row. A recorded refund wins over the
+  /// payment status, which stays 'refund_pending' in the database.
   String get paymentLabel {
+    if (status == 'refunded') return 'Refunded';
     if (total == 0) return 'Free';
     if (paymentStatus == 'paid') return 'Paid';
     if (paymentStatus == 'refund_pending') return 'Refund pending';
     return waitingCount > 0 ? 'In review' : 'Unpaid';
   }
-
-  /// Role, with the track when there is one: 'Performer · Music'.
-  String get roleLabel =>
-      trackName == null ? roleName : '$roleName · $trackName';
-
-  /// The add-ons as one line, or 'None'.
-  String get addOnsLabel =>
-      items.isEmpty ? 'None' : items.map((i) => i.label).join(', ');
 
   /// Builds a [MyRegistration] from a `registration` row with its
   /// `events` row embedded, and the matching `registration_balance` row
@@ -179,16 +190,18 @@ class MyRegistration {
       roleName: reg['role_name'] as String,
       trackName: reg['track_name'] as String?,
       total: total,
-      remaining: balance == null
-          ? total
-          : double.parse(balance['remaining_amount'].toString()),
       paid: balance == null
           ? 0
           : double.parse(balance['paid_amount'].toString()),
+      remaining: balance == null
+          ? total
+          : double.parse(balance['remaining_amount'].toString()),
       waitingCount: balance == null
           ? 0
           : (balance['waiting_count'] as num).toInt(),
       expiresAt: expires == null ? null : DateTime.parse(expires).toLocal(),
+      refundNote: reg['refund_note'] as String?,
+      cancelNote: reg['cancel_note'] as String?,
       items: items,
     );
   }

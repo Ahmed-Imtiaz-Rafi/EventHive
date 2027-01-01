@@ -1,27 +1,94 @@
 import 'package:event_hive/core/theme/app_theme.dart';
 import 'package:event_hive/model/common/user_profile.dart';
+import 'package:event_hive/provider/common/auth_provider.dart';
 import 'package:event_hive/provider/common/notification_provider.dart';
 import 'package:event_hive/provider/common/user_provider.dart';
+import 'package:event_hive/provider/participant/event_provider.dart';
+import 'package:event_hive/provider/participant/registration_draft_provider.dart';
 import 'package:event_hive/widgets/common/tab_title_bar.dart';
 import 'package:event_hive/widgets/common/user_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-/// Profile tab: who the user is, a way to edit it, and shortcuts.
+/// Profile tab: who the user is, a way to edit it, shortcuts, and Log out.
 ///
-/// The card shows the username and email (the schema has no full-name
-/// column). The pencil opens the edit screen, where phone, student ID and
-/// department can be changed. A reminder shows while the profile lacks
-/// the student ID or department, because registering needs both.
+/// The card shows the full name (or the username while none is set) and
+/// the email. The pencil opens the edit screen, where full name, phone,
+/// student ID, department and picture can be changed. A reminder shows
+/// while the profile lacks the student ID or department, because
+/// registering needs both. Log out sits at the bottom, outside the
+/// scrolling part, so it stays available even if the profile fails to load.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  /// Menu items without a screen yet.
-  void _comingSoon(BuildContext context) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Coming soon')));
+  /// Asks for confirmation, ends the session, and returns to the login
+  /// screen.
+  Future<void> _logout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: kSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Log out?',
+          style: TextStyle(
+            fontFamily: 'serif',
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: kTextMain,
+          ),
+        ),
+        content: const Text(
+          'You will need to sign in again to see your events.',
+          style: TextStyle(fontSize: 14, color: kTextSub),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: kDanger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Log out'),
+          ),
+        ],
+      ),
+    );
+
+    // The screen may have been closed while the dialog was open.
+    if (confirmed != true || !context.mounted) return;
+
+    // Kept now: the screen is gone by the time the session is cleaned up.
+    final container = ProviderScope.containerOf(context);
+    final auth = ref.read(authActionsProvider);
+
+    try {
+      await auth.signOut();
+    } catch (e) {
+      debugPrint('Sign out failed: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not log out. Please try again.')),
+        );
+      }
+      return;
+    }
+
+    if (context.mounted) context.go('/login');
+
+    // After the screens are gone, forget what belonged to this session, so
+    // nothing of it reaches the next person who logs in on this device.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      container.invalidate(registrationDraftProvider);
+      container.invalidate(searchQueryProvider);
+      container.invalidate(selectedCategoryProvider);
+      container.invalidate(upcomingEventsProvider);
+    });
   }
 
   @override
@@ -32,7 +99,7 @@ class ProfileScreen extends ConsumerWidget {
         .maybeWhen(data: (n) => n, orElse: () => 0);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -96,25 +163,31 @@ class ProfileScreen extends ConsumerWidget {
                         badge: unread,
                         onTap: () => context.push('/participant/notifications'),
                       ),
-                      _MenuEntry(
-                        icon: Icons.credit_card_outlined,
-                        title: 'Payment methods',
-                        onTap: () => _comingSoon(context),
-                      ),
-                      _MenuEntry(
-                        icon: Icons.settings_outlined,
-                        title: 'Settings',
-                        onTap: () => _comingSoon(context),
-                      ),
-                      _MenuEntry(
-                        icon: Icons.help_outline,
-                        title: 'Help & support',
-                        onTap: () => _comingSoon(context),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 16),
                 ],
+              ),
+            ),
+          ),
+
+          // ---- Log out ----
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: OutlinedButton.icon(
+              onPressed: () => _logout(context, ref),
+              icon: const Icon(Icons.logout, size: 20),
+              label: const Text(
+                'Log out',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: kDanger,
+                side: const BorderSide(color: kDanger, width: 1.5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
               ),
             ),
           ),
@@ -128,7 +201,7 @@ class ProfileScreen extends ConsumerWidget {
 // User card
 // ------------------------------------------------------------------
 
-/// Avatar, username, email and the edit pencil.
+/// Avatar, name, email and the edit pencil.
 class _UserCard extends StatelessWidget {
   final UserProfile profile;
   final VoidCallback onEdit;
@@ -153,8 +226,9 @@ class _UserCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Full name, or the username while none is set.
                 Text(
-                  profile.username,
+                  profile.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -259,7 +333,12 @@ class _MenuCard extends StatelessWidget {
           for (var i = 0; i < entries.length; i++) ...[
             _MenuRow(entry: entries[i]),
             if (i < entries.length - 1)
-              const Divider(height: 1, indent: 16, endIndent: 16, color: kBorder),
+              const Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: kBorder,
+              ),
           ],
         ],
       ),

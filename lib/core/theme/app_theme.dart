@@ -10,6 +10,11 @@ const kTextSub = Color(0xFF8A8A8A); // Subtitle / hint text
 const kBorder = Color(0xFFE0D9CF); // Input border
 const kDanger = Color(0xFFB04A38); // Cancel / destructive buttons and warnings
 const kDangerSurface = Color(0xFFF4DAD6); // Warning banner background
+const kSuccess = Color(0xFF3E7D5A); // Confirmed / verified messages
+const kSuccessSurface = Color(0xFFDCEBE1);
+const kInfo = Color(0xFF3F5E9A); // Reminders
+const kInfoSurface = Color(0xFFDDE5F3);
+const kAmberSurface = Color(0xFFF6E7C3); // Payment and refund messages
 
 ThemeData buildAppTheme() => ThemeData(
   useMaterial3: true,
