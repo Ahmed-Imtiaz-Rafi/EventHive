@@ -58,8 +58,8 @@ class ParticipantHomeScreen extends StatelessWidget {
 /// Navy card at the top of Home: greeting, the user's name, and the
 /// notification bell.
 ///
-/// The name is the logged-in user's `username`, read through
-/// [currentUsernameProvider].
+/// The name is the logged-in user's `full name`, read through
+/// [currentDisplayNameProvider].
 class _HomeHeader extends ConsumerWidget {
   const _HomeHeader();
 
@@ -76,7 +76,7 @@ class _HomeHeader extends ConsumerWidget {
     // Loading shows nothing in the name's place. If the name cannot be
     // loaded, a generic label keeps the header from looking broken.
     final name = ref
-        .watch(currentUsernameProvider)
+        .watch(currentDisplayNameProvider)
         .when(
           data: (username) => username,
           loading: () => '',

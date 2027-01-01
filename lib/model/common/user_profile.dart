@@ -3,6 +3,9 @@
 class UserProfile {
   final String username;
   final String email;
+
+  /// Optional display name the user chose. Null when not set.
+  final String? fullName;
   final String? phone;
   final String? studentId;
   final int? departmentId;
@@ -16,12 +19,20 @@ class UserProfile {
   const UserProfile({
     required this.username,
     required this.email,
+    this.fullName,
     this.phone,
     this.studentId,
     this.departmentId,
     this.departmentName,
     this.avatarPath,
   });
+
+  /// The name to show for this person: the full name when there is one,
+  /// otherwise the username.
+  String get displayName {
+    final name = fullName?.trim();
+    return (name != null && name.isNotEmpty) ? name : username;
+  }
 
   /// True when the profile has what registering requires: a student ID
   /// and a department (checked again by the database on every
@@ -34,6 +45,7 @@ class UserProfile {
     return UserProfile(
       username: map['username'] as String,
       email: map['email'] as String,
+      fullName: map['full_name'] as String?,
       phone: map['phone'] as String?,
       studentId: map['student_id'] as String?,
       departmentId: map['department_id'] as int?,

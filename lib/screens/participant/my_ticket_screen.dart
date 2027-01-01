@@ -13,8 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// name, role, add-ons and payment status, which can be saved as a
 /// picture.
 ///
-/// The name is the username, because the database has no full-name
-/// column. A registration that is not confirmed has no ticket yet.
+/// The name is the full name, or the username while none is set.
+/// A registration that is not confirmed has no ticket yet.
 class MyTicketScreen extends ConsumerStatefulWidget {
   /// UUID of the registration (`registration.registration_id`).
   final String registrationId;
@@ -66,7 +66,7 @@ class _MyTicketScreenState extends ConsumerState<MyTicketScreen> {
   Widget build(BuildContext context) {
     final request = ref.watch(registrationDetailsProvider(widget.registrationId));
     final name = ref
-        .watch(currentUsernameProvider)
+        .watch(currentDisplayNameProvider)
         .maybeWhen(data: (n) => n, orElse: () => '');
 
     return Scaffold(

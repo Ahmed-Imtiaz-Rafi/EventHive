@@ -25,8 +25,8 @@ final currentProfileProvider = FutureProvider.autoDispose<UserProfile>((
   final row = await client
       .from('users')
       .select(
-        'username, email, phone, student_id, department_id, avatar_url, '
-        'departments(department_name)',
+        'username, email, full_name, phone, student_id, department_id, '
+        'avatar_url, departments(department_name)',
       )
       .eq('user_id', userId)
       .single();
@@ -40,6 +40,16 @@ final currentUsernameProvider = FutureProvider.autoDispose<String>((
 ) async {
   final profile = await ref.watch(currentProfileProvider.future);
   return profile.username;
+});
+
+/// The name to show for the logged-in user: their full name, or the
+/// username while no full name is set. Used by the Home greeting and the
+/// ticket.
+final currentDisplayNameProvider = FutureProvider.autoDispose<String>((
+  ref,
+) async {
+  final profile = await ref.watch(currentProfileProvider.future);
+  return profile.displayName;
 });
 
 /// Student ID of the logged-in user, or null until the profile has one.
@@ -63,12 +73,16 @@ class ProfileException implements Exception {
 const _maxAvatarBytes = 2 * 1024 * 1024;
 
 /// Saves the fields a user is allowed to change on their own profile:
-/// phone, student ID, department and profile picture. Username and email
-/// cannot be changed from the app.
+/// full name, phone, student ID, department and profile picture. Username
+/// and email cannot be changed from the app.
 class ProfileActions {
   SupabaseClient get _client => Supabase.instance.client;
 
+  /// Saves the editable fields. A field passed as null is stored as
+  /// "nothing", never as empty text: the database refuses a blank full
+  /// name and treats a missing student ID as an incomplete profile.
   Future<void> save({
+    String? fullName,
     String? phone,
     String? studentId,
     int? departmentId,
@@ -82,6 +96,7 @@ class ProfileActions {
       final updated = await _client
           .from('users')
           .update({
+            'full_name': fullName,
             'phone': phone,
             'student_id': studentId,
             'department_id': departmentId,
